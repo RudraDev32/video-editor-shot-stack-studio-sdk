@@ -1,0 +1,53 @@
+{
+	"timeline": {
+		
+		"background": "#1e1e1e",
+		"divider": "#1a1a1a",
+		"playhead": "#ff4444",
+		"snapGuide": "#888888",
+		"dropZone": "#00ff00",
+		"trackInsertion": "#00ff00",
+
+		
+		"toolbar": {
+			"background": "#1a1a1a",
+			"surface": "#2a2a2a",
+			"hover": "#3a3a3a",
+			"active": "#007acc",
+			"divider": "#3a3a3a",
+			"icon": "#888888",
+			"text": "#ffffff",
+			"height": 36
+		},
+
+		
+		"ruler": {
+			"background": "#404040",
+			"text": "#ffffff", 
+			"markers": "#666666", 
+			"height": 40
+		},
+
+		
+		"tracks": {
+			"surface": "#2d2d2d",
+			"surfaceAlt": "#252525", 
+			"border": "#3a3a3a", 
+			"height": 60 
+		},
+
+		
+		"clips": {
+			"video": "#4a9eff",
+			"audio": "#00d4aa",
+			"image": "#f5a623",
+			"text": "#d0021b",
+			"shape": "#9013fe",
+			"html": "#50e3c2",
+			"luma": "#b8e986",
+			"default": "#8e8e93",
+			"selected": "#007acc", 
+			"radius": 4 
+		}
+	}
+}
