@@ -30,6 +30,12 @@ export default function App() {
   );
 
   const [scale, setScale] = useState(1);
+  const [loading, setLoading] = useState({
+    canvas: true,
+    timeline: true,
+    clips: true,
+  });
+  const [selectedClip, setSelectedClip] = useState(null);
 
   // compute responsive scale so canvas fits inside remaining viewport AFTER HEADER and TIMELINE.
   const computeScale = useCallback(() => {
@@ -53,38 +59,40 @@ export default function App() {
   }, [viewMode]);
 
   // 🧹 destroy editor safely
- const destroyEditor = useCallback(() => {
-  try {
-    // remove event listeners cleanly if edit exists
-    if (editRef.current?.events) {
-      try {
-        editRef.current.events.off("clip:selected", onClipSelected);
-        editRef.current.events.off("clip:updated", onClipUpdated);
-        editRef.current.events.off("edit:undo", onClipUndo);
+  const destroyEditor = useCallback(() => {
+    try {
+      // remove event listeners cleanly if edit exists
+      if (editRef.current?.events) {
+        try {
+          editRef.current.events.off("clip:selected", onClipSelected);
+          editRef.current.events.off("clip:updated", onClipUpdated);
+          editRef.current.events.off("edit:undo", onClipUndo);
 
-      } catch (e) {
-        console.warn("Error removing listeners:", e);
+        } catch (e) {
+          console.warn("Error removing listeners:", e);
+        }
       }
-    }
 
-    if (controlsRef.current?.dispose) controlsRef.current.dispose();
-    if (timelineRef.current?.dispose) timelineRef.current.dispose();
-    if (canvasRef.current?.dispose) canvasRef.current.dispose();
-    if (editRef.current?.dispose) editRef.current.dispose();
-  } catch (e) {
-    console.warn("Destroy error:", e);
-  } finally {
-    controlsRef.current = null;
-    timelineRef.current = null;
-    canvasRef.current = null;
-    editRef.current = null;
-    console.log("🧹 Editor destroyed");
-  }
-}, []);
+      if (controlsRef.current?.dispose) controlsRef.current.dispose();
+      if (timelineRef.current?.dispose) timelineRef.current.dispose();
+      if (canvasRef.current?.dispose) canvasRef.current.dispose();
+      if (editRef.current?.dispose) editRef.current.dispose();
+    } catch (e) {
+      console.warn("Destroy error:", e);
+    } finally {
+      controlsRef.current = null;
+      timelineRef.current = null;
+      canvasRef.current = null;
+      editRef.current = null;
+      console.log("🧹 Editor destroyed");
+    }
+  }, []);
 
   // ⚙️ initShotstack
   const initShotstack = useCallback(async () => {
     try {
+      setLoading({ canvas: true, timeline: true, clips: true }); // show overlays
+
       const size = canvasSizes[viewMode];
       const edit = new Edit(size, "#000");
       await edit.load();
@@ -94,8 +102,6 @@ export default function App() {
       await canvas.load();
       canvasRef.current = canvas;
 
-      // await edit.loadEdit(template);
-      
       const timeline = new Timeline(
         edit,
         { width: TIMELINE_WIDTH, height: size.height },
@@ -104,10 +110,8 @@ export default function App() {
       await timeline.load();
       timeline.setZoom(0.8);
       timeline.zoomOut();
-
-
       timelineRef.current = timeline;
-      
+
       const controls = new Controls(edit);
       await controls.load();
       controlsRef.current = controls;
@@ -131,9 +135,14 @@ export default function App() {
       // compute scale once UI is painted
       requestAnimationFrame(computeScale);
 
-      console.log(`✅ Shotstack initialized in ${viewMode} mode (${size.width}×${size.height})`);
+      console.log(`✅ Shotstack initialized in ${viewMode} mode`);
     } catch (err) {
       console.error("initShotstack error:", err);
+    } finally {
+      // smooth fade out loader overlays
+      setTimeout(() => {
+        setLoading({ canvas: false, timeline: false, clips: false });
+      }, 500);
     }
   }, [viewMode, computeScale]);
 
@@ -161,25 +170,26 @@ export default function App() {
     } catch (err) {
       // console.error('[undoRedo] error:', err);
     }
-    
+
 
     // ensure canvas scale/paint updates
-   
+
   };
 
   const handleSelectionCleared = () => {
     console.log("Selection cleared!");
+    setSelectedClip(null);
     // 👉 Add your logic here:
     // e.g. setSelectedClip(null);
     // or hide your properties panel
   };
 
   const generateClipData = (type) => {
-    
+
     var obj = {};
     console.log(editRef.current, timelineRef.current);
-    if(type == 'text'){ 
-      obj.start = editRef.current.playbackTime/1000;
+    if (type == 'text') {
+      obj.start = editRef.current.playbackTime / 1000;
       obj.length = 5;
       obj.transition = {
         in: "slideUp",
@@ -194,9 +204,9 @@ export default function App() {
       obj.position = "center";
       obj.effect = "zoomInFast";
       obj.asset = {
-        type : 'text',
-        text : 'Sample Text',
-        font : {
+        type: 'text',
+        text: 'Sample Text',
+        font: {
           family: "Open Sans",
           color: "#ffffff",
           size: 40
@@ -207,12 +217,12 @@ export default function App() {
         width: 300,
         height: 100
       };
-    }else if(type == 'video'){ 
+    } else if (type == 'video') {
       obj.start = 0;
       obj.length = 20;
       obj.transition = {};
       obj.fit = "contain",
-      obj.scale = 1;
+        obj.scale = 1;
       obj.offset = {
         x: 0,
         y: 0
@@ -230,7 +240,7 @@ export default function App() {
         crop: {},
         chromaKey: {}
       }
-    }else if(type == 'audio'){ 
+    } else if (type == 'audio') {
       obj.start = 0;
       obj.length = 20;
       obj.offset = {
@@ -257,28 +267,31 @@ export default function App() {
     handleClips(clipData);
 
     e.dataTransfer.clearData('clip-type');
-  } 
+  }
 
-  const handleClips = async (data={}) => {
-    console.log(editRef.current.events);
+  const handleClips = async (data = {}) => {
+    setLoading(prev => ({ ...prev, timeline: true })); // show timeline loader
 
     await editRef.current.addClip(editRef.current.tracks.length, data);
+
     if (timelineRef.current?.dispose) timelineRef.current.dispose();
-    renderTimeline();
-  }
+
+    await renderTimeline();
+
+    setLoading(prev => ({ ...prev, timeline: false })); // hide loader
+  };
 
   const renderTimeline = async () => {
-    console.log(editRef.current.clips)
-    // Recreate timeline using current edit instance
     const size = { width: TIMELINE_WIDTH, height: editRef.current.size.height };
+    console.log(editRef.current.size, size);
     const newTimeline = new Timeline(editRef.current, size, { theme });
 
-    await newTimeline.load(); // Initialize the visual timeline
+    await newTimeline.load(); // Initialize timeline fully
     newTimeline.setZoom(0.8);
     newTimeline.zoomOut();
+
     timelineRef.current = newTimeline;
-    return true;
-  }
+  };
 
   const renderCanvas = async () => {
     console.log(editRef.current.events);
@@ -289,9 +302,14 @@ export default function App() {
 
   // --- Clip Selected Event ---
   const onClipSelected = (data) => {
-    console.log("🎯 Clip selected:", data.clip);
-    console.log("Track index:", data.trackIndex);
-    console.log("Clip index:", data.clipIndex);
+    setSelectedClip({
+      clip: data.clip,
+      trackIndex: data.trackIndex,
+      clipIndex: data.clipIndex
+    });
+    // console.log("🎯 Clip selected:", data.clip);
+    // console.log("Track index:", data.trackIndex);
+    // console.log("Clip index:", data.clipIndex);
   };
 
   // --- Clip Updated Event ---
@@ -302,14 +320,14 @@ export default function App() {
   };
 
   // --- Clip Selected Event ---
-  const onClipUndo = (data) => {
+  const onClipUndo = async (data) => {
+    setLoading(prev => ({ ...prev, timeline: true }));
     console.log("🎯 Clip undo:", data);
-    setTimeout(() => {
-       
-      if (timelineRef.current?.dispose) timelineRef.current.dispose();
-      console.log(editRef.current, timelineRef.current);
-      renderTimeline();
-    }, 500);
+
+    if (timelineRef.current?.dispose) timelineRef.current.dispose();
+    await renderTimeline();
+
+    setLoading(prev => ({ ...prev, timeline: false }));
   };
 
   // --- Clip Updated Event ---
@@ -368,9 +386,8 @@ export default function App() {
       <main className="flex-1 flex flex-col overflow-auto relative">
 
         {/* Canvas outer container: fill viewport minus header */}
-        { viewMode == 'landscape' ? 
-
-          <EditorLandscape  
+        {viewMode === "landscape" ? (
+          <EditorLandscape
             outerRef={outerRef}
             viewportRef={viewportRef}
             scale={scale}
@@ -378,11 +395,10 @@ export default function App() {
             onDrop={onDrop}
             onDragStart={onDragStart}
             undoRedoFn={undoRedoFn}
+            loading={loading}
           />
-
-          :
-
-          <Editor  
+        ) : (
+          <Editor
             outerRef={outerRef}
             viewportRef={viewportRef}
             scale={scale}
@@ -390,10 +406,16 @@ export default function App() {
             onDrop={onDrop}
             onDragStart={onDragStart}
             undoRedoFn={undoRedoFn}
+            loading={loading}
+            timelineWidth={TIMELINE_WIDTH}
+            selectedClip={selectedClip}   // 🆕 Pass this
+            editRef={editRef}
+            renderTimelineFn={renderTimeline}
+            renderCanvasFn={renderCanvas}
           />
-        }
-        
-        
+        )}
+
+
       </main>
 
     </div>
