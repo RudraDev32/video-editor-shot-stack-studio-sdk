@@ -89,14 +89,16 @@ export default function App() {
   }, []);
 
   // ⚙️ initShotstack
-  const initShotstack = useCallback(async () => {
+  const initShotstack = useCallback(async (json = null) => {
     try {
       setLoading({ canvas: true, timeline: true, clips: true }); // show overlays
 
       const size = canvasSizes[viewMode];
       const edit = new Edit(size, "#000");
       await edit.load();
+      console.log("main edit dsfsdfds", edit);
       editRef.current = edit;
+      if(json) await editRef.current.loadEdit(json);
 
       const canvas = new Canvas(size, edit, viewportRef.current);
       await canvas.load();
@@ -281,9 +283,16 @@ export default function App() {
     setLoading(prev => ({ ...prev, timeline: false })); // hide loader
   };
 
+  const renderEdit = async () => {
+    console.log(canvasSizes[viewMode]);
+    const edit = new Edit(canvasSizes[viewMode], "#000");
+    await edit.load();
+    editRef.current = edit;
+  };
+
   const renderTimeline = async () => {
     const size = { width: TIMELINE_WIDTH, height: editRef.current.size.height };
-    console.log(editRef.current.size, size);
+    console.log('asdasd', editRef.current);
     const newTimeline = new Timeline(editRef.current, size, { theme });
 
     await newTimeline.load(); // Initialize timeline fully
@@ -294,10 +303,9 @@ export default function App() {
   };
 
   const renderCanvas = async () => {
-    console.log(editRef.current.events);
-    const canvas = new Canvas(editRef.current.size, editRef.current, viewportRef.current);
-    await canvas.load();
-    canvasRef.current = canvas;
+      const canvas = new Canvas(editRef.current.size, editRef.current, viewportRef.current);
+      await canvas.load();
+      canvasRef.current = canvas;
   }
 
   // --- Clip Selected Event ---
@@ -408,10 +416,15 @@ export default function App() {
             undoRedoFn={undoRedoFn}
             loading={loading}
             timelineWidth={TIMELINE_WIDTH}
-            selectedClip={selectedClip}   // 🆕 Pass this
+            selectedClip={selectedClip}
             editRef={editRef}
             renderTimelineFn={renderTimeline}
             renderCanvasFn={renderCanvas}
+            renderEditFn={renderEdit}
+            timelineRef={timelineRef}
+            canvasRef={canvasRef}
+            destroyEditor={destroyEditor}
+            initShotstack={initShotstack}
           />
         )}
 

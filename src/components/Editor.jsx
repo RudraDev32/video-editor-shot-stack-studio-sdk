@@ -15,7 +15,12 @@ const Editor = ({
   selectedClip,
   editRef,
   renderTimelineFn,
-  renderCanvasFn
+  renderCanvasFn,
+  renderEditFn,
+  timelineRef,
+  canvasRef,
+  initShotstack,
+  destroyEditor
 }) => {
   const [form, setForm] = useState({});
 
@@ -32,7 +37,7 @@ const Editor = ({
 
     const { trackIndex, clipIndex } = selectedClip;
     const editJson = editRef.current.getEdit();
-    console.log(editJson);
+    console.log({editJson});
     // return;
     const clip = editJson.timeline.tracks[trackIndex].clips[clipIndex];
     if (!clip) return;
@@ -61,19 +66,31 @@ const Editor = ({
       if (form.effect) clip.asset.effect = form.effect;
       if (form.speed !== undefined) clip.asset.speed = Number(form.speed);
     }
-
+    destroyEditor();
+    initShotstack(editJson);
+    return;
     await editRef.current.loadEdit(editJson);
     console.log("Clip updated and edit reloaded!", clip);
-    renderTimelineFn();
-    // renderCanvasFn();
+
+    // 🔥 Dispose old visuals
+    // if (timelineRef?.current?.dispose) timelineRef.current.dispose();
+    // if (canvasRef?.current?.dispose) canvasRef.current.dispose();
+    // if (editRef?.current?.dispose) editRef.current.dispose();
+
+    // 🔁 Re-render both timeline and canvas (freshly linked to the new edit)
+    console.log("Edit_REF_BEFORE",editRef.current);
+    // await renderEditFn();
+    // await renderTimelineFn();
+
+    // await renderCanvasFn();
+    console.log("Edit_REF_AFTER",editRef.current);
   };
 
   return (
     <div
       ref={outerRef}
-      className={`w-full h-full flex items-start bg-black relative overflow-hidden ${
-        viewMode === "landscape" ? "justify-start" : "justify-center"
-      }`}
+      className={`w-full h-full flex items-start bg-black relative overflow-hidden ${viewMode === "landscape" ? "justify-start" : "justify-center"
+        }`}
     >
       {/* Clips */}
       <div className="relative w-full">
